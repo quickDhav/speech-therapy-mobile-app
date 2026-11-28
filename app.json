@@ -1,23 +1,41 @@
 {
   "expo": {
-    "name": "slt-clinical",
-    "slug": "slt-clinical",
+    "name": "VaaniCare SLT",
+    "slug": "vaanicare-slt-clinical",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Capture clinical therapy worksheet photos and session evidence.",
+        "NSPhotoLibraryUsageDescription": "Select therapy worksheet snapshots from your photo library."
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F4C5C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
     },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow VaaniCare SLT to access your photos to attach therapy worksheet evidence.",
+          "cameraPermission": "Allow VaaniCare SLT to use the camera to capture therapy worksheet snapshots."
+        }
+      ],
+      "expo-notifications"
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
     }
