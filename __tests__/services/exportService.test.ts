@@ -1,3 +1,11 @@
+jest.mock('expo-print', () => ({
+  printToFileAsync: jest.fn().mockResolvedValue({ uri: 'file:///tmp/report.pdf' }),
+}));
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn().mockResolvedValue(true),
+  shareAsync: jest.fn().mockResolvedValue(undefined),
+}));
+
 import { exportService } from '../../src/services/export';
 import { ClinicalCase, ProgressReport } from '../../src/types/clinical';
 
