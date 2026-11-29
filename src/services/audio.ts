@@ -1,4 +1,10 @@
-import { Audio } from 'expo-av';
+import {
+  AudioModule,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+} from 'expo-audio';
+import type { AudioPlayer, AudioRecorder } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 import { AudioRecordingAttachment } from '../types/clinical';
 
@@ -13,12 +19,12 @@ async function ensureAudioDir(): Promise<void> {
 }
 
 export const audioService = {
-  recordingInstance: null as Audio.Recording | null,
-  soundInstance: null as Audio.Sound | null,
+  recordingInstance: null as AudioRecorder | null,
+  playerInstance: null as AudioPlayer | null,
 
   async requestAudioPermission(): Promise<boolean> {
     try {
-      const response = await Audio.requestPermissionsAsync();
+      const response = await requestRecordingPermissionsAsync();
       return response.granted;
     } catch {
       return false;
@@ -26,22 +32,22 @@ export const audioService = {
   },
 
   async startRecording(): Promise<void> {
-    await Audio.setAudioModeAsync({
-      allowsRecordingIOS: true,
-      playsInSilentModeIOS: true,
+    await setAudioModeAsync({
+      allowsRecording: true,
+      playsInSilentMode: true,
     });
-    const recording = new Audio.Recording();
-    await recording.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
-    await recording.startAsync();
-    this.recordingInstance = recording;
+    const recorder = new AudioModule.AudioRecorder(RecordingPresets.HIGH_QUALITY);
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+    this.recordingInstance = recorder;
   },
 
   async stopRecording(): Promise<AudioRecordingAttachment | null> {
     if (!this.recordingInstance) return null;
     try {
-      await this.recordingInstance.stopAndUnloadAsync();
-      const uri = this.recordingInstance.getURI();
-      const status = await this.recordingInstance.getStatusAsync();
+      const durationMs = Math.round((this.recordingInstance.currentTime ?? 0) * 1000);
+      await this.recordingInstance.stop();
+      const uri = this.recordingInstance.uri;
       this.recordingInstance = null;
 
       if (!uri) return null;
@@ -50,7 +56,7 @@ export const audioService = {
         id: `audio-${Date.now()}`,
         tempUri: uri,
         fileName: `speech_sample_${Date.now()}.m4a`,
-        durationMs: status.durationMillis ?? 0,
+        durationMs,
         storageState: 'temporary',
         createdAt: new Date().toISOString(),
       };
@@ -85,29 +91,27 @@ export const audioService = {
 
   async playSound(uri: string, onFinish?: () => void): Promise<void> {
     await this.stopSound();
-    await Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      playsInSilentModeIOS: true,
+    await setAudioModeAsync({
+      allowsRecording: false,
+      playsInSilentMode: true,
     });
-    const { sound } = await Audio.Sound.createAsync(
-      { uri },
-      { shouldPlay: true },
-      (status) => {
-        if (status.isLoaded && status.didJustFinish) {
-          onFinish?.();
-        }
+    const player = new AudioModule.AudioPlayer({ uri }, 250, false, 0, false);
+    player.addListener('playbackStatusUpdate', (status) => {
+      if (status.didJustFinish) {
+        onFinish?.();
       }
-    );
-    this.soundInstance = sound;
+    });
+    player.play();
+    this.playerInstance = player;
   },
 
   async stopSound(): Promise<void> {
-    if (this.soundInstance) {
+    if (this.playerInstance) {
       try {
-        await this.soundInstance.stopAsync();
-        await this.soundInstance.unloadAsync();
+        this.playerInstance.pause();
+        this.playerInstance.remove();
       } catch {}
-      this.soundInstance = null;
+      this.playerInstance = null;
     }
   },
 };
