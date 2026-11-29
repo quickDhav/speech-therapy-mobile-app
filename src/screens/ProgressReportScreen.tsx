@@ -18,7 +18,9 @@ import {
 import { useClinical } from '../context/ClinicalContext';
 import { RootStackParamList } from '../navigation/types';
 import { setActiveScreenContext } from '../services/notifications';
+import { exportService } from '../services/export';
 import { COLORS, RADIUS, SPACING } from '../theme/tokens';
+import { ProgressReport } from '../types/clinical';
 
 type ReportRoute = RouteProp<RootStackParamList, 'ProgressReport'>;
 
@@ -69,6 +71,14 @@ export const ProgressReportScreen: React.FC = () => {
       </View>
     );
   }
+
+  const handleShareReport = async (report: ProgressReport) => {
+    try {
+      await exportService.exportAndSharePdf(clinicalCase, report);
+    } catch {
+      Alert.alert('Export Error', 'Unable to generate or share report PDF.');
+    }
+  };
 
   const handleDraftChange = (
     next: Partial<{
@@ -299,11 +309,16 @@ export const ProgressReportScreen: React.FC = () => {
             <Text style={styles.repTitle}>
               Post-{rep.afterSessionCount} Sessions Report
             </Text>
-            <Text style={styles.repStatus}>
-              {rep.evaluationStatus === 'evaluated'
-                ? `Rated ${rep.clinicalRating}/5`
-                : 'Pending Eval'}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.repStatus}>
+                {rep.evaluationStatus === 'evaluated'
+                  ? `Rated ${rep.clinicalRating}/5`
+                  : 'Pending Eval'}
+              </Text>
+              <Pressable onPress={() => handleShareReport(rep)} hitSlop={6}>
+                <Ionicons name="share-outline" size={18} color={COLORS.primary} />
+              </Pressable>
+            </View>
           </View>
           <Text style={styles.repBody}>{rep.summary}</Text>
           <Text style={styles.repSub}>Outcomes: {rep.goalOutcomes}</Text>
