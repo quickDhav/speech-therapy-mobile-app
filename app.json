@@ -34,7 +34,8 @@
           "cameraPermission": "Allow VaaniCare SLT to use the camera to capture therapy worksheet snapshots."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-sharing"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
