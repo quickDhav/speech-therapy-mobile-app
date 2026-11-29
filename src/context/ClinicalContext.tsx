@@ -87,6 +87,7 @@ interface ClinicalContextValue {
     clinicalObservations: string;
     patientResponse: 'good' | 'moderate' | 'needs_support';
     attachment?: MediaAttachment;
+    audioAttachment?: import('../types/clinical').AudioRecordingAttachment;
     idempotencyKey: string;
   }) => Promise<{ duplicate: boolean; milestoneReached: boolean }>;
 
@@ -477,6 +478,7 @@ export const ClinicalProvider: React.FC<{ children: React.ReactNode }> = ({
       clinicalObservations: string;
       patientResponse: 'good' | 'moderate' | 'needs_support';
       attachment?: MediaAttachment;
+      audioAttachment?: import('../types/clinical').AudioRecordingAttachment;
       idempotencyKey: string;
     }): Promise<{ duplicate: boolean; milestoneReached: boolean }> => {
       if (recentSubmissionKeysRef.current.has(input.idempotencyKey)) {
@@ -499,6 +501,7 @@ export const ClinicalProvider: React.FC<{ children: React.ReactNode }> = ({
         clinicalObservations: input.clinicalObservations.trim(),
         patientResponse: input.patientResponse,
         attachment: input.attachment,
+        audioAttachment: input.audioAttachment,
         createdBy: currentUser.name,
       };
 
