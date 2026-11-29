@@ -17,8 +17,9 @@ import { Card, PrimaryButton } from '../components/ClinicalUI';
 import { useClinical } from '../context/ClinicalContext';
 import { RootStackParamList } from '../navigation/types';
 import { mediaService } from '../services/media';
+import { audioService } from '../services/audio';
 import { COLORS, RADIUS, SPACING } from '../theme/tokens';
-import { MediaAttachment } from '../types/clinical';
+import { AudioRecordingAttachment, MediaAttachment } from '../types/clinical';
 
 type SessionRoute = RouteProp<RootStackParamList, 'SessionLog'>;
 
@@ -52,6 +53,11 @@ export const SessionLogScreen: React.FC = () => {
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Audio recording state
+  const [isRecording, setIsRecording] = useState(false);
+  const [tempAudio, setTempAudio] = useState<AudioRecordingAttachment | null>(null);
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+
   if (!clinicalCase) {
     return (
       <View style={styles.center}>
@@ -66,6 +72,41 @@ export const SessionLogScreen: React.FC = () => {
         ? prev.filter((id) => id !== goalId)
         : [...prev, goalId]
     );
+  };
+
+  const handleToggleRecordAudio = async () => {
+    if (isRecording) {
+      const recorded = await audioService.stopRecording();
+      setIsRecording(false);
+      if (recorded) {
+        setTempAudio(recorded);
+      }
+    } else {
+      const granted = await audioService.requestAudioPermission();
+      if (!granted) {
+        Alert.alert('Microphone Permission', 'Microphone permission is required to record speech samples.');
+        return;
+      }
+      try {
+        await audioService.startRecording();
+        setIsRecording(true);
+      } catch (err) {
+        Alert.alert('Recording Failed', 'Unable to start audio recording.');
+      }
+    }
+  };
+
+  const handlePlayTempAudio = async () => {
+    if (!tempAudio) return;
+    if (isPlayingAudio) {
+      await audioService.stopSound();
+      setIsPlayingAudio(false);
+    } else {
+      setIsPlayingAudio(true);
+      await audioService.playSound(tempAudio.tempUri, () => {
+        setIsPlayingAudio(false);
+      });
+    }
   };
 
   const handlePickMedia = async (source: 'camera' | 'gallery') => {
@@ -108,6 +149,11 @@ export const SessionLogScreen: React.FC = () => {
         );
       }
 
+      let persistedAudio: AudioRecordingAttachment | undefined;
+      if (tempAudio) {
+        persistedAudio = await audioService.persistAudio(tempAudio);
+      }
+
       const res = await logTherapySession({
         caseId,
         durationMinutes: parseInt(duration, 10) || 45,
@@ -116,6 +162,7 @@ export const SessionLogScreen: React.FC = () => {
         clinicalObservations: observations,
         patientResponse: responseLevel,
         attachment: persistedAttachment,
+        audioAttachment: persistedAudio,
         idempotencyKey: idempotencyKeyRef.current,
       });
 
@@ -241,6 +288,65 @@ export const SessionLogScreen: React.FC = () => {
               </Pressable>
             ))}
           </View>
+        </Card>
+
+        {/* Hardware / Media Attachment with Permission & Preview (Criterion 5) */}
+        <Card style={{ gap: 10 }}>
+          <Text style={styles.sectionTitle}>
+            Speech Audio Sample Recording
+          </Text>
+          <Text style={styles.permHint}>
+            Record patient speech trials (e.g. articulation syllables, fluency phrasing) to preserve audio evidence.
+          </Text>
+
+          <Pressable
+            onPress={handleToggleRecordAudio}
+            style={[
+              styles.mediaBtn,
+              isRecording && { backgroundColor: COLORS.dangerBg, borderColor: COLORS.danger },
+            ]}
+          >
+            <Ionicons
+              name={isRecording ? 'stop-circle' : 'mic-outline'}
+              size={20}
+              color={isRecording ? COLORS.danger : COLORS.primary}
+            />
+            <Text
+              style={[
+                styles.mediaBtnText,
+                isRecording && { color: COLORS.danger },
+              ]}
+            >
+              {isRecording ? 'Stop Recording' : 'Record Speech Trial'}
+            </Text>
+          </Pressable>
+
+          {tempAudio ? (
+            <View style={styles.previewCard}>
+              <View style={styles.previewHeader}>
+                <View style={styles.tempBadge}>
+                  <Text style={styles.tempBadgeText}>AUDIO PREVIEW</Text>
+                </View>
+                <Pressable onPress={() => setTempAudio(null)}>
+                  <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                </Pressable>
+              </View>
+              <Text style={styles.uriMeta}>{tempAudio.fileName}</Text>
+              <Pressable
+                onPress={handlePlayTempAudio}
+                style={[styles.mediaBtn, { marginTop: 6 }]}
+              >
+                <Ionicons
+                  name={isPlayingAudio ? 'pause' : 'play'}
+                  size={18}
+                  color={COLORS.primary}
+                />
+                <Text style={styles.mediaBtnText}>
+                  {isPlayingAudio ? 'Pause Playback' : 'Play Sample'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
         </Card>
 
         {/* Hardware / Media Attachment with Permission & Preview (Criterion 5) */}
