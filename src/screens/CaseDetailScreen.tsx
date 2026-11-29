@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -18,6 +18,7 @@ import {
 import { useClinical } from '../context/ClinicalContext';
 import { RootStackParamList } from '../navigation/types';
 import { setActiveScreenContext } from '../services/notifications';
+import { audioService } from '../services/audio';
 import { COLORS, RADIUS, SPACING } from '../theme/tokens';
 import { TherapySession } from '../types/clinical';
 
@@ -31,6 +32,7 @@ export const CaseDetailScreen: React.FC = () => {
   const { cases, setLastOpenedCaseId, role } = useClinical();
 
   const clinicalCase = cases.find((c) => c.id === caseId);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
 
   useEffect(() => {
     setLastOpenedCaseId(caseId);
@@ -50,6 +52,18 @@ export const CaseDetailScreen: React.FC = () => {
   const milestoneReached =
     clinicalCase.totalSessionsCompleted >= clinicalCase.milestoneTarget;
 
+  const handleTogglePlayAudio = async (sessionId: string, uri: string) => {
+    if (playingAudioId === sessionId) {
+      await audioService.stopSound();
+      setPlayingAudioId(null);
+    } else {
+      setPlayingAudioId(sessionId);
+      await audioService.playSound(uri, () => {
+        setPlayingAudioId(null);
+      });
+    }
+  };
+
   const renderSession = ({ item }: { item: TherapySession }) => (
     <Card style={styles.sessionCard}>
       <View style={styles.sessionTop}>
@@ -60,6 +74,32 @@ export const CaseDetailScreen: React.FC = () => {
       </View>
       <Text style={styles.sessionActivities}>{item.activitiesDone}</Text>
       <Text style={styles.sessionObs}>{item.clinicalObservations}</Text>
+      {item.audioAttachment ? (
+        <View style={styles.attachRow}>
+          <Pressable
+            onPress={() =>
+              handleTogglePlayAudio(
+                item.id,
+                item.audioAttachment?.persistedUri || item.audioAttachment!.tempUri
+              )
+            }
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}
+          >
+            <Ionicons
+              name={playingAudioId === item.id ? 'pause-circle' : 'play-circle'}
+              size={24}
+              color={COLORS.primary}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.attachName}>{item.audioAttachment.fileName}</Text>
+              <Text style={{ fontSize: 10, color: COLORS.textMuted }}>
+                Speech Trial Audio ({item.audioAttachment.storageState})
+              </Text>
+            </View>
+          </Pressable>
+        </View>
+      ) : null}
+
       {item.attachment ? (
         <View style={styles.attachRow}>
           <Image
