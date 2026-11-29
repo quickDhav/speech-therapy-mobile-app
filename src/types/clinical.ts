@@ -56,6 +56,16 @@ export interface MediaAttachment {
   createdAt: string;
 }
 
+export interface AudioRecordingAttachment {
+  id: string;
+  tempUri: string;
+  persistedUri?: string;
+  fileName: string;
+  durationMs: number;
+  storageState: 'temporary' | 'persisted';
+  createdAt: string;
+}
+
 export interface TherapySession {
   id: string;
   caseId: string;
@@ -67,6 +77,7 @@ export interface TherapySession {
   clinicalObservations: string;
   patientResponse: 'good' | 'moderate' | 'needs_support';
   attachment?: MediaAttachment;
+  audioAttachment?: AudioRecordingAttachment;
   createdBy: string;
 }
 
